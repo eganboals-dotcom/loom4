@@ -1,0 +1,28 @@
+name: check
+description: Tiny Tapeout precheck on a finished, encrypted layout (same steps as tt-gds-action/precheck@ttihp27a)
+inputs:
+  layout: {required: true}
+  run: {required: true}
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
+    - uses: actions/download-artifact@v7
+      with: {name: '${{ inputs.layout }}', run-id: '${{ inputs.run }}', github-token: '${{ github.token }}'}
+    - uses: actions/setup-python@v7
+      with: {python-version: '3.11'}
+    - shell: bash
+      run: bash crypt.sh -d < source.enc | tar xz && bash ci/check_in.sh
+    - shell: bash
+      run: pip install -q -r tt/precheck/requirements.txt
+    - uses: TinyTapeout/ciel-action@v1
+      with: {pdk_name: ihp-sg13cmos5l, pdk_version: e73adb4045731ddec21634146d536380057f6a26, pdk_root: /home/runner/pdk}
+    - uses: rikhuijzer/cache-install@c46c673b14b0780c6749d7a45f26ebc07c8c7388
+      with: {key: "nix-${{ hashFiles('tt/precheck/default.nix') }}", nix_file: tt/precheck/default.nix}
+    - shell: bash
+      working-directory: tt/precheck
+      run: nix-build > /dev/null 2>&1; nix-shell --run "python precheck.py --gds $GITHUB_WORKSPACE/submission/tt_um_loom4.gds --tech ihp-sg13cmos5l" > $GITHUB_WORKSPACE/precheck.log 2>&1
+    - shell: bash
+      if: always()
+      run: bash ci/check_out.sh ${{ inputs.layout }}-${{ inputs.run }}
