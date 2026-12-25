@@ -11,20 +11,13 @@ env:
   GH_TOKEN: ${{ github.token }}
   LOOM_KEY: ${{ secrets.LOOM_KEY }}
 jobs:
-  check:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/check
-        with: {layout: layout_1, run: '51833886353'}
   place:
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        d: [70, 71, 72, 73]
+        d: [71, 72, 73, 74]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
