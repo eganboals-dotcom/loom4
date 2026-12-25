@@ -1,0 +1,57 @@
+name: layout
+on: push
+permissions:
+  contents: write
+defaults:
+  run: {shell: bash}
+env:
+  PDK: ihp-sg13cmos5l
+  PDK_ROOT: /home/runner/pdk
+  GH_TOKEN: ${{ github.token }}
+  LOOM_KEY: ${{ secrets.LOOM_KEY }}
+jobs:
+  gap:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.11'}
+      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/gap.sh
+  place:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        d: [70, 72, 76, 78, 80]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.11'}
+      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/place.sh ${{ matrix.d }}
+      - uses: actions/upload-artifact@v7
+        with: {name: 'state_${{ matrix.d }}', path: pack.enc, retention-days: 1}
+  route:
+    needs: place
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 358
+    strategy:
+      fail-fast: false
+      matrix:
+        rank: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v7
+        with: {pattern: 'state_*', path: states}
+      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/route_best.sh ${{ matrix.rank }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: 'layout_${{ matrix.rank }}', path: layout.enc, retention-days: 5, if-no-files-found: ignore}
