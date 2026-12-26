@@ -11,53 +11,10 @@ env:
   GH_TOKEN: ${{ github.token }}
   LOOM_KEY: ${{ secrets.LOOM_KEY }}
 jobs:
-  place:
+  check:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        d: [71, 72, 73, 74]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
-      - uses: actions/setup-python@v7
-        with: {python-version: '3.11'}
-      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/place.sh ${{ matrix.d }}
-      - uses: actions/upload-artifact@v7
-        with: {name: 'state_${{ matrix.d }}', path: pack.enc, retention-days: 1}
-  route:
-    needs: place
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 358
-    strategy:
-      fail-fast: false
-      matrix:
-        rank: [1, 2]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
-      - uses: actions/setup-python@v7
-        with: {python-version: '3.11'}
-      - uses: actions/download-artifact@v7
-        with: {pattern: 'state_*', path: states}
-      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/route_best.sh ${{ matrix.rank }}
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: {name: 'layout_${{ matrix.rank }}', path: layout.enc, retention-days: 5, if-no-files-found: ignore}
-  recheck:
-    needs: route
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        rank: [1, 2]
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/check
-        with: {layout: 'layout_${{ matrix.rank }}', run: '${{ github.run_id }}'}
+        with: {layout: layout_1, run: '51833886353'}

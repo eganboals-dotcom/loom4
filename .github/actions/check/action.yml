@@ -25,4 +25,7 @@ runs:
       run: nix-build > /dev/null 2>&1; nix-shell --run "python precheck.py --gds $GITHUB_WORKSPACE/submission/tt_um_loom4.gds --tech ihp-sg13cmos5l" > $GITHUB_WORKSPACE/precheck.log 2>&1
     - shell: bash
       if: always()
+      run: bash ci/gl.sh
+    - shell: bash
+      if: always()
       run: bash ci/check_out.sh ${{ inputs.layout }}-${{ inputs.run }}
