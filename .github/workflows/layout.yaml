@@ -6,29 +6,27 @@ permissions:
 defaults:
   run: {shell: bash}
 env:
-  PDK: ihp-sg13cmos5l
-  PDK_ROOT: /home/runner/pdk
   GH_TOKEN: ${{ github.token }}
   LOOM_KEY: ${{ secrets.LOOM_KEY }}
 jobs:
-  gds:
+  delays:
     runs-on: ubuntu-26.04
-    timeout-minutes: 358
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
-      - uses: actions/setup-python@v7
-        with: {python-version: '3.11'}
-      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/full.sh
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: {name: layout_full, path: layout.enc, retention-days: 14, if-no-files-found: ignore}
-  check:
-    needs: gds
-    runs-on: ubuntu-26.04
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/check
-        with: {layout: layout_full, run: '${{ github.run_id }}'}
+      - uses: actions/download-artifact@v7
+        with: {name: layout_full, run-id: '51887114272', github-token: '${{ github.token }}'}
+      - uses: TinyTapeout/ciel-action@v1
+        with: {pdk_name: ihp-sg13cmos5l, pdk_version: e73adb4045731ddec21634146d536380057f6a26, pdk_root: /home/runner/pdk}
+      - run: |
+          bash crypt.sh -d < layout.enc | tar xz
+          O=delays; mkdir -p extra/$O; f=runs/wokwi/final
+          ls -laR $f > extra/$O/files.txt
+          cp -r $f/sdf extra/$O/; cp $f/nl/*.v extra/$O/nl.v
+          L=$(find -L /home/runner/pdk -type d -path '*ihp-sg13cmos5l/libs.ref' | head -1); find -L $L -type f | grep -E 'verilog|lib/' > extra/$O/pdk.txt
+          cp -rL $L/sg13cmos5l_stdcell/verilog extra/$O/stdcell || true
+          mkdir extra/$O/lib; find -L $L -name '*.lib' \( -path '*stdcell*' -o -name '*1P_512x32_c2*' -o -name '*1P_256x64_c2*' \) -exec cp {} extra/$O/lib/ \; || true
+          tar cz -C extra $O | bash crypt.sh -e > $O.enc; ls -la $O.enc
+          git clone -q --depth 1 -b ci-results "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" res2; cd res2
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          cp ../$O.enc .; git add -A; git commit -qm "progress $O"; git push -q origin HEAD:ci-results
