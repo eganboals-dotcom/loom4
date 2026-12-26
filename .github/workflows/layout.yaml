@@ -11,10 +11,24 @@ env:
   GH_TOKEN: ${{ github.token }}
   LOOM_KEY: ${{ secrets.LOOM_KEY }}
 jobs:
+  gds:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.11'}
+      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/full.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: layout_full, path: layout.enc, retention-days: 14, if-no-files-found: ignore}
   check:
+    needs: gds
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/check
-        with: {layout: layout_2, run: '51866111492'}
+        with: {layout: layout_full, run: '${{ github.run_id }}'}
