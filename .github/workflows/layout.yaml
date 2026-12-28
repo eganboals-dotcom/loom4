@@ -1,32 +1,30 @@
-name: layout
+name: rehearsal
 on: push
 permissions:
   contents: write
-  actions: read
 defaults:
   run: {shell: bash}
 env:
   GH_TOKEN: ${{ github.token }}
   LOOM_KEY: ${{ secrets.LOOM_KEY }}
 jobs:
-  delays:
+  test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.11'}
+      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/test.sh
+  docs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
-        with: {name: layout_full, run-id: '51887114272', github-token: '${{ github.token }}'}
-      - uses: TinyTapeout/ciel-action@v1
-        with: {pdk_name: ihp-sg13cmos5l, pdk_version: e73adb4045731ddec21634146d536380057f6a26, pdk_root: /home/runner/pdk}
-      - run: |
-          bash crypt.sh -d < layout.enc | tar xz
-          O=delays; mkdir -p extra/$O; f=runs/wokwi/final
-          ls -laR $f > extra/$O/files.txt
-          cp -r $f/sdf extra/$O/; cp $f/nl/*.v extra/$O/nl.v
-          L=$(find -L /home/runner/pdk -type d -path '*ihp-sg13cmos5l/libs.ref' | head -1); find -L $L -type f | grep -E 'verilog|lib/' > extra/$O/pdk.txt
-          cp -rL $L/sg13cmos5l_stdcell/verilog extra/$O/stdcell || true
-          mkdir extra/$O/lib; find -L $L -name '*.lib' \( -path '*stdcell*' -o -name '*1P_512x32_c2*' -o -name '*1P_256x64_c2*' \) -exec cp {} extra/$O/lib/ \; || true
-          tar cz -C extra $O | bash crypt.sh -e > $O.enc; ls -la $O.enc
-          git clone -q --depth 1 -b ci-results "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" res2; cd res2
-          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          cp ../$O.enc .; git add -A; git commit -qm "progress $O"; git push -q origin HEAD:ci-results
+      - uses: actions/checkout@v7
+        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.11'}
+      - uses: typst-community/setup-typst@v5
+        with: {typst-version: '0.13.1'}
+      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/docs.sh
