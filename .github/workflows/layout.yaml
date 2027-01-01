@@ -8,15 +8,11 @@ env:
   GH_TOKEN: ${{ github.token }}
   LOOM_KEY: ${{ secrets.LOOM_KEY }}
 jobs:
-  docs:
+  test:
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 358
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with: {repository: TinyTapeout/tt-support-tools, ref: main, path: tt}
       - uses: actions/setup-python@v7
         with: {python-version: '3.11'}
-      - uses: typst-community/setup-typst@v5
-        with: {typst-version: '0.13.1'}
-      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/docs.sh
+      - run: bash crypt.sh -d < source.enc | tar xz && bash ci/test.sh
